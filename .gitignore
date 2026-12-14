@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# TaskFlow data
+data/*.json
+data/*.tmp
+
+# IDE
+.vscode/
+.idea/
+.DS_Store
