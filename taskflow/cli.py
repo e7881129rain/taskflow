@@ -179,9 +179,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             ok = service.hard_delete(args.id, confirm=args.confirm)
             if ok:
                 print(f"任務已完全刪除：{args.id}")
+                return 0
             else:
-                print(f"找不到任務：{args.id}")
-            return 0
+                print(f"找不到任務：{args.id}", file=sys.stderr)
+                return 1
 
     except TaskFlowError as exc:
         print(f"錯誤：{exc}", file=sys.stderr)

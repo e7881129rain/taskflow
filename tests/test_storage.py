@@ -3,6 +3,7 @@
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from taskflow.exceptions import StorageError
 from taskflow.storage import JsonStorage
@@ -43,6 +44,13 @@ class TestJsonStorage(unittest.TestCase):
         storage = JsonStorage(self._path)
         with self.assertRaises(StorageError):
             storage.read()
+
+    def test_read_oserror_raises_storage_error(self):
+        # 檔案存在但讀取時發生 OSError（例如權限不足），應轉拋 StorageError
+        storage = JsonStorage(self._path)
+        with patch("builtins.open", side_effect=OSError("權限不足")):
+            with self.assertRaises(StorageError):
+                storage.read()
 
 
 if __name__ == "__main__":

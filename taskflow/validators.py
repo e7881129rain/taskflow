@@ -16,7 +16,7 @@ VALID_PRIORITIES = {"low", "medium", "high"}
 ALLOWED_TRANSITIONS = {
     "todo": {"in_progress", "done", "archived"},
     "in_progress": {"todo", "done", "archived"},
-    "done": {"archived"},
+    "done": {"in_progress", "archived"},
     "archived": set(),  # 單向封存，不可回復
 }
 
@@ -65,7 +65,7 @@ def validate_due_date(value: str | None) -> str | None:
         return None
     try:
         date.fromisoformat(value)
-    except ValueError:
+    except (ValueError, TypeError):
         raise InvalidInputError(f"無效到期日格式：{value}，請使用 YYYY-MM-DD")
     return value
 

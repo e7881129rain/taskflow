@@ -3,6 +3,7 @@
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from taskflow.exceptions import (
     InvalidInputError,
@@ -172,3 +173,18 @@ class TestTaskService(unittest.TestCase):
         self.assertEqual(stats["completion_rate"], 0.0)
         self.assertGreaterEqual(stats["completion_rate"], 0)
         self.assertLessEqual(stats["completion_rate"], 100)
+
+    def test_soft_delete_already_archived_raises_invalid_state_transition(self):
+        # 已 archived 的任務再 soft_delete 應拋 InvalidStateTransitionError（非 TaskNotFoundError）
+        task = self.service.create_task("重複封存測試")
+        self.service.soft_delete(task.id)
+        with self.assertRaises(InvalidStateTransitionError):
+            self.service.soft_delete(task.id)
+
+    def test_get_statistics_calls_list_all_once(self):
+        # get_statistics 應只呼叫一次 list_all
+        self.service.create_task("A")
+        self.service.create_task("B")
+        with patch.object(self.service._repo, "list_all", wraps=self.service._repo.list_all) as mock_list:
+            self.service.get_statistics()
+            mock_list.assert_called_once()

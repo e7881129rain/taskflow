@@ -81,7 +81,8 @@ class TaskService:
 
     def get_statistics(self) -> dict[str, Any]:
         """回傳統計資料；total 為 0 時完成率回傳 0.0，避免 NaN"""
-        tasks = [t for t in self._repo.list_all() if t.status != "archived"]
+        all_tasks = self._repo.list_all()
+        tasks = [t for t in all_tasks if t.status != "archived"]
         total = len(tasks)
         done = sum(1 for t in tasks if t.status == "done")
         in_progress = sum(1 for t in tasks if t.status == "in_progress")
@@ -92,7 +93,7 @@ class TaskService:
             "todo": todo,
             "in_progress": in_progress,
             "done": done,
-            "archived": sum(1 for t in self._repo.list_all() if t.status == "archived"),
+            "archived": sum(1 for t in all_tasks if t.status == "archived"),
             "completion_rate": round(completion_rate, 2),
         }
 
@@ -165,7 +166,7 @@ class TaskService:
         """軟刪除：將任務標記為 archived（預設安全移除方式）"""
         task = self._find_task(task_id)
         if task.status == "archived":
-            raise TaskNotFoundError(f"任務已封存，無法重複封存：{task_id}")
+            raise InvalidStateTransitionError(f"任務已封存，無法重複封存：{task_id}")
         validate_state_transition(task.status, "archived")
         task.status = "archived"
         task.touch()

@@ -66,6 +66,11 @@ class TestValidateDueDate(unittest.TestCase):
         with self.assertRaises(InvalidInputError):
             validate_due_date("31-12-2025")
 
+    def test_due_date_type_error_raises(self):
+        # 傳入非字串（例如整數）應轉拋 InvalidInputError，不應原始 TypeError 外洩
+        with self.assertRaises(InvalidInputError):
+            validate_due_date(12345)
+
 
 class TestValidateStateTransition(unittest.TestCase):
     def test_todo_to_in_progress_ok(self):
@@ -76,6 +81,10 @@ class TestValidateStateTransition(unittest.TestCase):
 
     def test_done_to_archived_ok(self):
         validate_state_transition("done", "archived")
+
+    def test_done_to_in_progress_ok(self):
+        # done 可轉回 in_progress（符合 todo ↔ in_progress ↔ done）
+        validate_state_transition("done", "in_progress")
 
     def test_todo_to_done_ok(self):
         validate_state_transition("todo", "done")

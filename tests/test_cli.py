@@ -55,6 +55,11 @@ class TestCLI(unittest.TestCase):
         code = self._run("hard-delete", "nonexistent-id")
         self.assertEqual(code, 1)
 
+    def test_hard_delete_nonexistent_with_confirm_fails(self):
+        # 有 --confirm 但任務不存在：輸出至 stderr 並回傳 1
+        code = self._run("hard-delete", "nonexistent-id", "--confirm")
+        self.assertEqual(code, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -33,6 +33,8 @@ class JsonStorage:
             return data
         except json.JSONDecodeError as exc:
             raise StorageError(f"儲存檔案 JSON 解析失敗：{exc}") from exc
+        except OSError as exc:
+            raise StorageError(f"儲存檔案讀取失敗：{exc}") from exc
 
     def write(self, records: list[dict[str, Any]]) -> None:
         """將完整紀錄寫入 JSON 檔案（原子式寫入）"""
