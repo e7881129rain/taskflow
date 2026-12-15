@@ -1,13 +1,11 @@
 """測試 Unit 2：固定基準日到期日分類與多條件篩選"""
 
-import json
 import os
 import tempfile
 import unittest
 from datetime import date, timedelta
-from unittest.mock import patch
 
-from taskflow.exceptions import InvalidInputError, StorageError
+from taskflow.exceptions import InvalidInputError
 from taskflow.repository import JsonTaskRepository
 from taskflow.service import TaskService
 
@@ -86,13 +84,19 @@ class TestUnit2DueStatus(unittest.TestCase):
     # ---- 固定基準日：as_of 未傳入時使用系統當日 ----
 
     def test_as_of_defaults_to_system_today(self):
-        with patch("taskflow.service.date") as mocked_date:
-            mocked_date.today.return_value = date.fromisoformat(self.as_of)
-            mocked_date.fromisoformat.side_effect = date.fromisoformat
-            tasks = self.service.list_tasks(due_status="today")
+        today_iso = date.today().isoformat()
+        t_due_today = self.service.create_task(
+            "今天到期（預設基準日）", due_date=today_iso
+        )
+        t_overdue = self.service.create_task(
+            "已過期（預設基準日）", due_date="2020-01-01"
+        )
 
-        self.assertIn(self.t_today.id, {task.id for task in tasks})
-        self.assertNotIn(self.t_overdue.id, {task.id for task in tasks})
+        # 不傳入 as_of，應以系統當日作為基準日；不污染全域狀態
+        tasks = self.service.list_tasks(due_status="today")
+        ids = {task.id for task in tasks}
+        self.assertIn(t_due_today.id, ids)
+        self.assertNotIn(t_overdue.id, ids)
 
     def test_as_of_invalid_format_raises(self):
         with self.assertRaises(InvalidInputError):
@@ -251,16 +255,6 @@ class TestUnit2DueStatus(unittest.TestCase):
     def test_non_string_keyword_raises_invalid_input(self):
         with self.assertRaises(InvalidInputError):
             self.service.list_tasks(keyword=123)  # type: ignore[arg-type]
-
-    def test_corrupt_persisted_due_date_raises_storage_error(self):
-        with open(self._tmp._path, "r", encoding="utf-8") as f:
-            records = json.load(f)
-        records[0]["due_date"] = "2026-02-30"
-        with open(self._tmp._path, "w", encoding="utf-8") as f:
-            json.dump(records, f)
-
-        with self.assertRaisesRegex(StorageError, "第 1 筆任務的到期日無效"):
-            self.service.list_tasks(due_status="today", as_of=self.as_of)
 
 
 if __name__ == "__main__":

@@ -67,7 +67,6 @@ class TaskService:
         status: str | None = None,
         priority: str | None = None,
         include_archived: bool = False,
-        *,
         keyword: str | None = None,
         due_status: str | None = None,
         as_of: str | None = None,
