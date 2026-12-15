@@ -1,6 +1,7 @@
 """測試命令列介面 (CLI)"""
 
 import os
+import json
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -23,10 +24,11 @@ class TestCLI(unittest.TestCase):
     def tearDown(self):
         import taskflow.cli as cli_mod
         cli_mod.DEFAULT_DATA_PATH = self._orig_path
-        try:
-            os.remove(self._path)
-        except OSError:
-            pass
+        for path in (self._path, self._path + ".lock"):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
 
     def _run(self, *args):
         return main(list(args))
@@ -34,6 +36,16 @@ class TestCLI(unittest.TestCase):
     def test_add_task(self):
         code = self._run("add", "測試任務", "-p", "high")
         self.assertEqual(code, 0)
+
+    def test_update_can_clear_due_date(self):
+        self.assertEqual(self._run("add", "清除到期日測試", "--due", "2025-12-31"), 0)
+        with open(self._path, "r", encoding="utf-8") as f:
+            task_id = json.load(f)[0]["id"]
+
+        self.assertEqual(self._run("update", task_id, "--clear-due"), 0)
+
+        with open(self._path, "r", encoding="utf-8") as f:
+            self.assertIsNone(json.load(f)[0]["due_date"])
 
     def test_add_empty_title_fails(self):
         code = self._run("add", "")

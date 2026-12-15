@@ -78,7 +78,11 @@ def _build_parser() -> argparse.ArgumentParser:
         "--priority", choices=["low", "medium", "high"], default=None,
         help="新優先級",
     )
-    p_update.add_argument("--due", default=None, help="新到期日 YYYY-MM-DD")
+    due_group = p_update.add_mutually_exclusive_group()
+    due_group.add_argument("--due", default=None, help="新到期日 YYYY-MM-DD")
+    due_group.add_argument(
+        "--clear-due", action="store_true", help="清除目前的到期日"
+    )
     p_update.add_argument("--assignee", default=None, help="新指派者 ID")
 
     # ---- delete (soft) ----
@@ -166,6 +170,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 priority=args.priority,
                 due_date=args.due,
                 assignee_id=args.assignee,
+                clear_due_date=args.clear_due,
             )
             print(f"任務已更新：{_format_task(task)}")
             return 0

@@ -29,10 +29,11 @@ class _TempRepo:
         return JsonTaskRepository(self._path)
 
     def cleanup(self):
-        try:
-            os.remove(self._path)
-        except OSError:
-            pass
+        for path in (self._path, self._path + ".lock"):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
 
 
 class TestTaskService(unittest.TestCase):
@@ -126,6 +127,21 @@ class TestTaskService(unittest.TestCase):
         self.assertEqual(updated.id, original_id)
         self.assertEqual(updated.created_at, original_created)
         self.assertNotEqual(updated.updated_at, task.updated_at)
+
+    def test_update_task_can_clear_due_date(self):
+        task = self.service.create_task("設定到期日", due_date="2025-12-31")
+
+        updated = self.service.update_task(task.id, clear_due_date=True)
+
+        self.assertIsNone(updated.due_date)
+
+    def test_update_task_rejects_due_date_and_clear_together(self):
+        task = self.service.create_task("設定到期日", due_date="2025-12-31")
+
+        with self.assertRaises(InvalidInputError):
+            self.service.update_task(
+                task.id, due_date="2026-01-01", clear_due_date=True
+            )
 
     def test_update_nonexistent_task_raises(self):
         with self.assertRaises(TaskNotFoundError):

@@ -1,4 +1,4 @@
-"""業務邏輯層：任務管理的核心服務"""
+｀｀"""業務邏輯層：任務管理的核心服務"""
 
 from __future__ import annotations
 
@@ -101,35 +101,37 @@ class TaskService:
 
     def toggle_status(self, task_id: str) -> Task:
         """在 todo ↔ in_progress ↔ done 間切換；done 可封存為 archived"""
-        task = self._find_task(task_id)
-        current = task.status
-        if current == "todo":
-            next_status = "in_progress"
-        elif current == "in_progress":
-            next_status = "done"
-        elif current == "done":
-            next_status = "archived"
-        elif current == "archived":
-            # archived 單向封存，不可回復
-            raise InvalidStateTransitionError(
-                "已封存的任務不可恢復，archived 為單向狀態"
-            )
-        else:
-            raise InvalidStateTransitionError(f"未知狀態：{current}")
+        with self._repo.transaction():
+            task = self._find_task(task_id)
+            current = task.status
+            if current == "todo":
+                next_status = "in_progress"
+            elif current == "in_progress":
+                next_status = "done"
+            elif current == "done":
+                next_status = "archived"
+            elif current == "archived":
+                # archived 單向封存，不可回復
+                raise InvalidStateTransitionError(
+                    "已封存的任務不可恢復，archived 為單向狀態"
+                )
+            else:
+                raise InvalidStateTransitionError(f"未知狀態：{current}")
 
-        validate_state_transition(current, next_status)
-        task.status = next_status
-        task.touch()
-        return self._repo.update(task)
+            validate_state_transition(current, next_status)
+            task.status = next_status
+            task.touch()
+            return self._repo.update(task)
 
     def set_status(self, task_id: str, to_status: str) -> Task:
         """直接設定狀態，嚴格遵守狀態機"""
-        task = self._find_task(task_id)
-        current = task.status
-        validate_state_transition(current, to_status)
-        task.status = to_status
-        task.touch()
-        return self._repo.update(task)
+        with self._repo.transaction():
+            task = self._find_task(task_id)
+            current = task.status
+            validate_state_transition(current, to_status)
+            task.status = to_status
+            task.touch()
+            return self._repo.update(task)
 
     # ---- 編輯 ----
 
@@ -141,36 +143,44 @@ class TaskService:
         priority: str | None = None,
         due_date: str | None = None,
         assignee_id: str | None = None,
+        clear_due_date: bool = False,
     ) -> Task:
         """編輯任務；id 與 created_at 唯讀，updated_at 由系統自動更新"""
-        task = self._find_task(task_id)
+        if clear_due_date and due_date is not None:
+            raise InvalidInputError("不可同時指定新到期日與清除到期日")
 
-        if title is not None:
-            task.title = validate_title(title)
-        if description is not None:
-            task.description = validate_description(description) or ""
-        if priority is not None:
-            task.priority = validate_priority(priority)
-        if due_date is not None:
-            task.due_date = validate_due_date(due_date)
-        if assignee_id is not None:
-            task.assignee_id = validate_user_id(assignee_id) or ""
+        with self._repo.transaction():
+            task = self._find_task(task_id)
 
-        # 系統欄位唯讀：id、created_at 不予變更；updated_at 自動更新
-        task.touch()
-        return self._repo.update(task)
+            if title is not None:
+                task.title = validate_title(title)
+            if description is not None:
+                task.description = validate_description(description) or ""
+            if priority is not None:
+                task.priority = validate_priority(priority)
+            if clear_due_date:
+                task.due_date = None
+            elif due_date is not None:
+                task.due_date = validate_due_date(due_date)
+            if assignee_id is not None:
+                task.assignee_id = validate_user_id(assignee_id) or ""
+
+            # 系統欄位唯讀：id、created_at 不予變更；updated_at 自動更新
+            task.touch()
+            return self._repo.update(task)
 
     # ---- 刪除 ----
 
     def soft_delete(self, task_id: str) -> Task:
         """軟刪除：將任務標記為 archived（預設安全移除方式）"""
-        task = self._find_task(task_id)
-        if task.status == "archived":
-            raise InvalidStateTransitionError(f"任務已封存，無法重複封存：{task_id}")
-        validate_state_transition(task.status, "archived")
-        task.status = "archived"
-        task.touch()
-        return self._repo.update(task)
+        with self._repo.transaction():
+            task = self._find_task(task_id)
+            if task.status == "archived":
+                raise InvalidStateTransitionError(f"任務已封存，無法重複封存：{task_id}")
+            validate_state_transition(task.status, "archived")
+            task.status = "archived"
+            task.touch()
+            return self._repo.update(task)
 
     def hard_delete(self, task_id: str, confirm: bool = False) -> bool:
         """硬刪除：從儲存中完全移除；必須加入 confirm=True"""

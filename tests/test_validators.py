@@ -66,6 +66,10 @@ class TestValidateDueDate(unittest.TestCase):
         with self.assertRaises(InvalidInputError):
             validate_due_date("31-12-2025")
 
+    def test_compact_date_format_raises(self):
+        with self.assertRaises(InvalidInputError):
+            validate_due_date("20251231")
+
     def test_due_date_type_error_raises(self):
         # 傳入非字串（例如整數）應轉拋 InvalidInputError，不應原始 TypeError 外洩
         with self.assertRaises(InvalidInputError):

@@ -3,9 +3,12 @@
 import os
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
 from taskflow.exceptions import StorageError
+from taskflow.models import Task
+from taskflow.repository import JsonTaskRepository
 from taskflow.storage import JsonStorage
 
 
@@ -15,10 +18,11 @@ class TestJsonStorage(unittest.TestCase):
         os.close(self._fd)
 
     def tearDown(self):
-        try:
-            os.remove(self._path)
-        except OSError:
-            pass
+        for path in (self._path, self._path + ".lock"):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
 
     def test_read_nonexistent_file_returns_empty(self):
         os.remove(self._path)
@@ -44,6 +48,28 @@ class TestJsonStorage(unittest.TestCase):
         storage = JsonStorage(self._path)
         with self.assertRaises(StorageError):
             storage.read()
+
+    def test_non_object_record_raises(self):
+        with open(self._path, "w", encoding="utf-8") as f:
+            f.write('[null]')
+        storage = JsonStorage(self._path)
+        with self.assertRaisesRegex(StorageError, "第 1 筆紀錄"):
+            storage.read()
+
+    def test_concurrent_adds_preserve_all_tasks(self):
+        with open(self._path, "w", encoding="utf-8") as f:
+            f.write("[]")
+        repositories = [JsonTaskRepository(self._path) for _ in range(4)]
+
+        def add_tasks(args):
+            repository, worker = args
+            for index in range(10):
+                repository.add(Task(title=f"worker-{worker}-task-{index}"))
+
+        with ThreadPoolExecutor(max_workers=len(repositories)) as executor:
+            list(executor.map(add_tasks, zip(repositories, range(len(repositories)))))
+
+        self.assertEqual(len(repositories[0].list_all()), 40)
 
     def test_read_oserror_raises_storage_error(self):
         # 檔案存在但讀取時發生 OSError（例如權限不足），應轉拋 StorageError

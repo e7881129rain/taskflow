@@ -1,9 +1,10 @@
-"""資料存取層：Repository 介面與 JSON 實作"""
+｀"""資料存取層：Repository 介面與 JSON 實作"""
 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any
+from contextlib import contextmanager
+from typing import Any, Iterator
 
 from taskflow.models import Task
 from taskflow.storage import JsonStorage
@@ -11,6 +12,11 @@ from taskflow.storage import JsonStorage
 
 class TaskRepository(ABC):
     """任務資料存取介面"""
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        """提供讀取—修改—寫回的交易範圍；具體 Repository 可覆寫。"""
+        yield
 
     @abstractmethod
     def list_all(self) -> list[Task]:
@@ -43,6 +49,11 @@ class JsonTaskRepository(TaskRepository):
     def __init__(self, filepath: str) -> None:
         self._storage = JsonStorage(filepath)
 
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        with self._storage.locked():
+            yield
+
     def _load(self) -> list[Task]:
         raw = self._storage.read()
         return [Task.from_dict(item) for item in raw]
@@ -60,31 +71,35 @@ class JsonTaskRepository(TaskRepository):
         return None
 
     def add(self, task: Task) -> Task:
-        tasks = self._load()
-        # 防止重複 ID（極低機率，但防禦性程式設計）
-        if any(t.id == task.id for t in tasks):
-            task.id = task.id + "_dup"  # 極簡處理，實務上 uuid 幾乎不會重複
-        tasks.append(task)
-        self._persist(tasks)
-        return task
+        with self.transaction():
+            tasks = self._load()
+            # 防止重複 ID（極低機率，但防禦性程式設計）
+            if any(t.id == task.id for t in tasks):
+                task.id = task.id + "_dup"  # 極簡處理，實務上 uuid 幾乎不會重複
+            tasks.append(task)
+            self._persist(tasks)
+            return task
 
     def update(self, task: Task) -> Task:
-        tasks = self._load()
-        for idx, existing in enumerate(tasks):
-            if existing.id == task.id:
-                tasks[idx] = task
-                self._persist(tasks)
-                return task
-        raise KeyError(f"Task not found: {task.id}")
+        with self.transaction():
+            tasks = self._load()
+            for idx, existing in enumerate(tasks):
+                if existing.id == task.id:
+                    tasks[idx] = task
+                    self._persist(tasks)
+                    return task
+            raise KeyError(f"Task not found: {task.id}")
 
     def delete(self, task_id: str) -> bool:
-        tasks = self._load()
-        for idx, existing in enumerate(tasks):
-            if existing.id == task_id:
-                tasks.pop(idx)
-                self._persist(tasks)
-                return True
-        return False
+        with self.transaction():
+            tasks = self._load()
+            for idx, existing in enumerate(tasks):
+                if existing.id == task_id:
+                    tasks.pop(idx)
+                    self._persist(tasks)
+                    return True
+            return False
 
     def save_all(self, tasks: list[Task]) -> None:
-        self._persist(tasks)
+        with self.transaction():
+            self._persist(tasks)
