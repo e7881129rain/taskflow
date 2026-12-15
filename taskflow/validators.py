@@ -66,6 +66,8 @@ def validate_due_date(value: str | None) -> str | None:
     """驗證到期日：ISO 8601 格式 YYYY-MM-DD，可空"""
     if value is None:
         return None
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        raise InvalidInputError(f"無效到期日格式：{value}，請使用 YYYY-MM-DD")
     try:
         date.fromisoformat(value)
     except (ValueError, TypeError):
