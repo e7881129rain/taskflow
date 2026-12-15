@@ -17,10 +17,33 @@ from taskflow.validators import (
     validate_due_date,
     validate_due_state,
     validate_priority,
+    validate_sort_by,
+    validate_sort_order,
     validate_state_transition,
     validate_title,
     validate_user_id,
 )
+
+
+class _Reverse:
+    """包裝器，使 sorted() 在字串比較時呈現降冪。
+
+    僅用於 sort_order="desc" 時的主排序鍵；tie-breaker（task.id）仍維持升冪，
+    因為它排在 _Reverse 之後，直接比較字串。
+    """
+
+    __slots__ = ("value",)
+
+    def __init__(self, value: str) -> None:
+        self.value = value
+
+    def __lt__(self, other: "_Reverse") -> bool:
+        return self.value > other.value
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, _Reverse):
+            return NotImplemented
+        return self.value == other.value
 
 
 class TaskService:
@@ -70,6 +93,8 @@ class TaskService:
         keyword: str | None = None,
         due_status: str | None = None,
         as_of: str | None = None,
+        sort_by: str | None = None,
+        sort_order: str | None = None,
     ) -> list[Task]:
         """列出任務，支援多條件 AND 交集篩選與到期日分類。
 
@@ -80,6 +105,8 @@ class TaskService:
             due_status: 到期日狀態篩選（none/overdue/today/upcoming），未指定不設限。
             as_of: 固定基準日（YYYY-MM-DD），未傳入時使用系統當日。
             include_archived: 是否包含封存任務。未指定 status 時預設排除 archived。
+            sort_by: 排序欄位（due/priority/created/updated），未指定不排序。
+            sort_order: 排序方向（asc/desc），未指定預設 asc。
         """
         # 驗證可選篩選參數；非法輸入拋出 InvalidInputError
         if status is not None:
@@ -92,6 +119,12 @@ class TaskService:
             raise InvalidInputError("關鍵字必須是文字")
         if due_status is not None:
             validate_due_state(due_status)
+
+        # 驗證排序參數；非法輸入拋出 InvalidInputError
+        if sort_by is not None:
+            validate_sort_by(sort_by)
+        if sort_order is not None:
+            validate_sort_order(sort_order)
 
         # 解析基準日；未傳入時使用系統當日，查詢唯讀不改寫資料
         baseline = self._resolve_as_of(as_of)
@@ -123,6 +156,11 @@ class TaskService:
                 if self._classify_due_status(t, baseline) == due_status
             ]
 
+        # 排序：僅在 sort_by 指定時執行，不修改原始列表或 Task 欄位
+        if sort_by is not None:
+            order = sort_order if sort_order is not None else "asc"
+            tasks = self._sort_tasks(tasks, sort_by, order)
+
         return tasks
 
     def _resolve_as_of(self, as_of: str | None) -> date:
@@ -148,6 +186,51 @@ class TaskService:
         if due == as_of:
             return "today"
         return "upcoming"
+
+    def _sort_tasks(self, tasks: list[Task], sort_by: str, sort_order: str) -> list[Task]:
+        """穩定排序任務列表，不修改原始列表或 Task 欄位。
+
+        排序規則：
+            - 空值（due_date/priority 為 None）一律置後（asc 與 desc 皆同）。
+            - 主排序鍵相同時，以 task.id 升冪作為 tie-breaker。
+            - 使用 sorted() 回傳新列表，原列表不變。
+        """
+        PRIORITY_RANK = {"low": 0, "medium": 1, "high": 2}
+        reverse = sort_order == "desc"
+
+        def _key(task: Task):
+            if sort_by == "due":
+                value = task.due_date
+                if value is None:
+                    primary = (1, "")
+                else:
+                    primary = (0, _Reverse(value) if reverse else value)
+            elif sort_by == "priority":
+                value = task.priority
+                if value is None or value == "":
+                    primary = (1, 0)
+                else:
+                    rank = PRIORITY_RANK.get(value, 0)
+                    primary = (0, -rank if reverse else rank)
+            elif sort_by == "created":
+                value = task.created_at
+                if value is None or value == "":
+                    primary = (1, "")
+                else:
+                    primary = (0, _Reverse(value) if reverse else value)
+            elif sort_by == "updated":
+                value = task.updated_at
+                if value is None or value == "":
+                    primary = (1, "")
+                else:
+                    primary = (0, _Reverse(value) if reverse else value)
+            else:
+                primary = (0, "")
+
+            # tie-breaker：task.id 升冪（不隨 sort_order 改變）
+            return primary + (task.id,)
+
+        return sorted(tasks, key=_key)
 
     def get_statistics(self) -> dict[str, Any]:
         """回傳統計資料；total 為 0 時完成率回傳 0.0，避免 NaN"""
