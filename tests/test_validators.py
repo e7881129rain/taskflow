@@ -8,6 +8,7 @@ from taskflow.validators import (
     validate_due_date,
     validate_priority,
     validate_state_transition,
+    validate_status,
     validate_title,
     validate_user_id,
 )
@@ -110,6 +111,28 @@ class TestValidatePriority(unittest.TestCase):
     def test_invalid_priority_raises(self):
         with self.assertRaises(InvalidInputError):
             validate_priority("urgent")
+
+    def test_non_string_priority_raises(self):
+        for value in (None, 1, []):
+            with self.subTest(value=value):
+                with self.assertRaises(InvalidInputError):
+                    validate_priority(value)  # type: ignore[arg-type]
+
+
+class TestValidateStatus(unittest.TestCase):
+    def test_valid_statuses(self):
+        for status in ("todo", "in_progress", "done", "archived"):
+            self.assertEqual(validate_status(status), status)
+
+    def test_invalid_status_raises(self):
+        with self.assertRaises(InvalidInputError):
+            validate_status("unknown")
+
+    def test_non_string_status_raises(self):
+        for value in (None, 1, []):
+            with self.subTest(value=value):
+                with self.assertRaises(InvalidInputError):
+                    validate_status(value)  # type: ignore[arg-type]
 
 
 class TestValidateUserId(unittest.TestCase):

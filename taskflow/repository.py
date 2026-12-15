@@ -1,4 +1,4 @@
-｀"""資料存取層：Repository 介面與 JSON 實作"""
+"""資料存取層：Repository 介面與 JSON 實作"""
 
 from __future__ import annotations
 
@@ -6,8 +6,10 @@ from abc import ABC, abstractmethod
 from contextlib import contextmanager
 from typing import Any, Iterator
 
+from taskflow.exceptions import InvalidInputError, StorageError
 from taskflow.models import Task
 from taskflow.storage import JsonStorage
+from taskflow.validators import validate_due_date
 
 
 class TaskRepository(ABC):
@@ -56,6 +58,13 @@ class JsonTaskRepository(TaskRepository):
 
     def _load(self) -> list[Task]:
         raw = self._storage.read()
+        for index, item in enumerate(raw):
+            try:
+                validate_due_date(item.get("due_date"))
+            except InvalidInputError as exc:
+                raise StorageError(
+                    f"儲存檔案格式錯誤：第 {index + 1} 筆任務的到期日無效"
+                ) from exc
         return [Task.from_dict(item) for item in raw]
 
     def _persist(self, tasks: list[Task]) -> None:

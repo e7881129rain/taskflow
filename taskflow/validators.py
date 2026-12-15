@@ -50,14 +50,14 @@ def validate_description(description: str | None) -> str | None:
 
 def validate_status(value: str) -> str:
     """驗證狀態欄位"""
-    if value not in VALID_STATUSES:
+    if not isinstance(value, str) or value not in VALID_STATUSES:
         raise InvalidInputError(f"無效狀態：{value}，合法值為 {sorted(VALID_STATUSES)}")
     return value
 
 
 def validate_priority(value: str) -> str:
     """驗證優先級欄位"""
-    if value not in VALID_PRIORITIES:
+    if not isinstance(value, str) or value not in VALID_PRIORITIES:
         raise InvalidInputError(f"無效優先級：{value}，合法值為 {sorted(VALID_PRIORITIES)}")
     return value
 

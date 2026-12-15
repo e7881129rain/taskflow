@@ -1,7 +1,8 @@
-｀｀"""業務邏輯層：任務管理的核心服務"""
+"""業務邏輯層：任務管理的核心服務"""
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 from taskflow.exceptions import (
@@ -14,6 +15,7 @@ from taskflow.repository import TaskRepository
 from taskflow.validators import (
     validate_description,
     validate_due_date,
+    validate_due_state,
     validate_priority,
     validate_state_transition,
     validate_title,
@@ -65,19 +67,88 @@ class TaskService:
         status: str | None = None,
         priority: str | None = None,
         include_archived: bool = False,
+        *,
+        keyword: str | None = None,
+        due_status: str | None = None,
+        as_of: str | None = None,
     ) -> list[Task]:
-        tasks = self._repo.list_all()
-        if not include_archived:
-            tasks = [t for t in tasks if t.status != "archived"]
-        if status:
+        """列出任務，支援多條件 AND 交集篩選與到期日分類。
+
+        參數：
+            status: 狀態篩選（todo/in_progress/done/archived），未指定不設限。
+            priority: 優先順序篩選（low/medium/high），未指定不設限。
+            keyword: 關鍵字，不區分大小寫比對 title 與 description，未指定不設限。
+            due_status: 到期日狀態篩選（none/overdue/today/upcoming），未指定不設限。
+            as_of: 固定基準日（YYYY-MM-DD），未傳入時使用系統當日。
+            include_archived: 是否包含封存任務。未指定 status 時預設排除 archived。
+        """
+        # 驗證可選篩選參數；非法輸入拋出 InvalidInputError
+        if status is not None:
             from taskflow.validators import validate_status
 
             validate_status(status)
-            tasks = [t for t in tasks if t.status == status]
-        if priority:
+        if priority is not None:
             validate_priority(priority)
+        if keyword is not None and not isinstance(keyword, str):
+            raise InvalidInputError("關鍵字必須是文字")
+        if due_status is not None:
+            validate_due_state(due_status)
+
+        # 解析基準日；未傳入時使用系統當日，查詢唯讀不改寫資料
+        baseline = self._resolve_as_of(as_of)
+
+        tasks = self._repo.list_all()
+
+        # 封存隔離：未指定 status 時預設排除 archived；
+        # 明確指定 status（含 archived）時依條件納入。
+        if not include_archived and status is None:
+            tasks = [t for t in tasks if t.status != "archived"]
+
+        # 多條件 AND 交集篩選
+        if status is not None:
+            tasks = [t for t in tasks if t.status == status]
+        if priority is not None:
             tasks = [t for t in tasks if t.priority == priority]
+        if keyword is not None:
+            kw = keyword.strip().lower()
+            if kw:
+                tasks = [
+                    t
+                    for t in tasks
+                    if kw in t.title.lower() or kw in (t.description or "").lower()
+                ]
+        if due_status is not None:
+            tasks = [
+                t
+                for t in tasks
+                if self._classify_due_status(t, baseline) == due_status
+            ]
+
         return tasks
+
+    def _resolve_as_of(self, as_of: str | None) -> date:
+        """解析基準日；未傳入時回傳系統當日，查詢唯讀不改寫資料。"""
+        if as_of is None:
+            return date.today()
+        validate_due_date(as_of)
+        return date.fromisoformat(as_of)
+
+    def _classify_due_status(self, task: Task, as_of: date) -> str:
+        """將任務依到期日與基準日分類為 none/overdue/today/upcoming。
+
+        - none: due_date 為 None
+        - overdue: due_date < as_of
+        - today: due_date == as_of
+        - upcoming: due_date > as_of（不設天數視窗上限）
+        """
+        if task.due_date is None:
+            return "none"
+        due = date.fromisoformat(task.due_date)
+        if due < as_of:
+            return "overdue"
+        if due == as_of:
+            return "today"
+        return "upcoming"
 
     def get_statistics(self) -> dict[str, Any]:
         """回傳統計資料；total 為 0 時完成率回傳 0.0，避免 NaN"""
