@@ -47,6 +47,19 @@ class TestUnit2DueStatus(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
+    def _set_stored_field_empty(self, task_id: str, field: str) -> None:
+        """直接將儲存檔案中指定任務的欄位設為空字串（模擬空值狀態）。"""
+        import json
+
+        with open(self._tmp._path, "r+", encoding="utf-8") as f:
+            records = json.load(f)
+            for rec in records:
+                if rec.get("id") == task_id:
+                    rec[field] = ""
+            f.seek(0)
+            json.dump(records, f)
+            f.truncate()
+
     # ---- 四種到期日狀態分類 ----
 
     def test_classify_none_when_no_due_date(self):
@@ -56,6 +69,14 @@ class TestUnit2DueStatus(unittest.TestCase):
         self.assertNotIn(self.t_overdue.id, ids)
         self.assertNotIn(self.t_today.id, ids)
         self.assertNotIn(self.t_upcoming.id, ids)
+
+    def test_classify_due_date_empty_string_as_none(self):
+        t_empty = self.service.create_task("due_date 空字串")
+        self._set_stored_field_empty(t_empty.id, "due_date")
+
+        tasks = self.service.list_tasks(due_status="none", as_of=self.as_of)
+        ids = {t.id for t in tasks}
+        self.assertIn(t_empty.id, ids)
 
     def test_classify_overdue(self):
         tasks = self.service.list_tasks(due_status="overdue", as_of=self.as_of)

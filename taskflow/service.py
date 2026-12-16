@@ -178,7 +178,7 @@ class TaskService:
         - today: due_date == as_of
         - upcoming: due_date > as_of（不設天數視窗上限）
         """
-        if task.due_date is None:
+        if task.due_date is None or task.due_date == "":
             return "none"
         due = date.fromisoformat(task.due_date)
         if due < as_of:
