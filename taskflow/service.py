@@ -191,7 +191,7 @@ class TaskService:
         """穩定排序任務列表，不修改原始列表或 Task 欄位。
 
         排序規則：
-            - 空值（due_date/priority 為 None）一律置後（asc 與 desc 皆同）。
+            - 空值（due_date/priority 為 None 或空字串）一律置後（asc 與 desc 皆同）。
             - 主排序鍵相同時，以 task.id 升冪作為 tie-breaker。
             - 使用 sorted() 回傳新列表，原列表不變。
         """
@@ -201,7 +201,7 @@ class TaskService:
         def _key(task: Task):
             if sort_by == "due":
                 value = task.due_date
-                if value is None:
+                if value is None or value == "":
                     primary = (1, "")
                 else:
                     primary = (0, _Reverse(value) if reverse else value)

@@ -103,6 +103,41 @@ class TestUnit3Sorting(unittest.TestCase):
         self.assertEqual(ids.index(t_early.id), 1)
         self.assertEqual(ids.index(t_no_due.id), 2)
 
+    def test_sort_due_date_asc_empty_string_last(self):
+        t_empty = self.service.create_task("due_date 空字串")
+        t_early = self.service.create_task("早到期", due_date="2026-12-10")
+        t_late = self.service.create_task("晚到期", due_date="2026-12-20")
+        self._set_stored_field_empty(t_empty.id, "due_date")
+
+        tasks = self.service.list_tasks(sort_by="due", sort_order="asc")
+        ids = [t.id for t in tasks]
+        self.assertEqual(ids.index(t_early.id), 0)
+        self.assertEqual(ids.index(t_late.id), 1)
+        self.assertEqual(ids.index(t_empty.id), 2)
+
+    def test_sort_due_date_desc_empty_string_last(self):
+        t_empty = self.service.create_task("due_date 空字串")
+        t_early = self.service.create_task("早到期", due_date="2026-12-10")
+        t_late = self.service.create_task("晚到期", due_date="2026-12-20")
+        self._set_stored_field_empty(t_empty.id, "due_date")
+
+        tasks = self.service.list_tasks(sort_by="due", sort_order="desc")
+        ids = [t.id for t in tasks]
+        self.assertEqual(ids.index(t_late.id), 0)
+        self.assertEqual(ids.index(t_early.id), 1)
+        self.assertEqual(ids.index(t_empty.id), 2)
+
+    def test_sort_due_date_empty_string_tie_breaker(self):
+        t1 = self.service.create_task("任務 A")
+        t2 = self.service.create_task("任務 B")
+        t3 = self.service.create_task("任務 C")
+        for t in (t1, t2, t3):
+            self._set_stored_field_empty(t.id, "due_date")
+
+        tasks = self.service.list_tasks(sort_by="due", sort_order="asc")
+        ids = [t.id for t in tasks]
+        self.assertEqual(ids, sorted([t1.id, t2.id, t3.id]))
+
     # ---- priority 排序：asc ----
 
     def test_sort_priority_asc_none_last(self):
