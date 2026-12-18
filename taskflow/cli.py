@@ -46,9 +46,24 @@ def _build_parser() -> argparse.ArgumentParser:
         help="依優先級篩選",
     )
     p_list.add_argument(
-        "--include-archived",
-        action="store_true",
+        "--keyword", default=None, help="關鍵字，比對標題與描述（由服務層驗證，不區分大小寫）",
+    )
+    p_list.add_argument(
+        "--due-status", default=None, help="到期日狀態：none/overdue/today/upcoming（由服務層驗證）",
+    )
+    p_list.add_argument(
+        "--as-of", default=None, help="基準日期 YYYY-MM-DD，預設為今日（由服務層驗證）",
+    )
+    p_list.add_argument(
+        "--include-archived", "--archived",
+        action="store_true", dest="include_archived",
         help="包含已封存任務",
+    )
+    p_list.add_argument(
+        "--sort-by", default=None, help="排序欄位：due/priority/created/updated（由服務層驗證）",
+    )
+    p_list.add_argument(
+        "--sort-order", default=None, help="排序方向：asc/desc（由服務層驗證）",
     )
     p_list.add_argument(
         "--stats",
@@ -143,6 +158,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 status=args.status,
                 priority=args.priority,
                 include_archived=args.include_archived,
+                keyword=args.keyword,
+                due_status=args.due_status,
+                as_of=args.as_of,
+                sort_by=args.sort_by,
+                sort_order=args.sort_order,
             )
             if not tasks:
                 print("無符合條件的任務")
