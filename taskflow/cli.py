@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from typing import Optional, Sequence
 
@@ -69,6 +70,12 @@ def _build_parser() -> argparse.ArgumentParser:
         "--stats",
         action="store_true",
         help="僅顯示統計資訊",
+    )
+    p_list.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        help="輸出格式：text（預設）或 json",
     )
 
     # ---- toggle ----
@@ -164,6 +171,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 sort_by=args.sort_by,
                 sort_order=args.sort_order,
             )
+            if args.format == "json":
+                print(json.dumps([t.to_dict() for t in tasks], ensure_ascii=False, indent=2))
+                return 0
             if not tasks:
                 print("無符合條件的任務")
                 return 0
