@@ -136,10 +136,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
 
-    repo = JsonTaskRepository(DEFAULT_DATA_PATH)
-    service = TaskService(repo)
-
     try:
+        repo = JsonTaskRepository(DEFAULT_DATA_PATH)
+        service = TaskService(repo)
+
         if args.command == "add":
             task = service.create_task(
                 title=args.title,
