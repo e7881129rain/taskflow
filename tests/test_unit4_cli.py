@@ -88,6 +88,8 @@ def _read_json(path):
 
 
 def _sha256_file(path):
+    if not os.path.exists(path):
+        return None
     h = hashlib.sha256()
     with open(path, "rb") as f:
         for chunk in iter(lambda: f.read(8192), b""):

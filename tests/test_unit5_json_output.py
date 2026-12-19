@@ -107,7 +107,9 @@ def _write_json(path: str, data: list[dict]) -> None:
         json.dump(data, f, ensure_ascii=False, indent=2)
 
 
-def _sha256_file(path: str) -> str:
+def _sha256_file(path: str):
+    if not os.path.exists(path):
+        return None
     h = hashlib.sha256()
     with open(path, "rb") as f:
         for chunk in iter(lambda: f.read(8192), b""):
