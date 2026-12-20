@@ -62,7 +62,7 @@ git diff --check
 git status --short
 ```
 
-預期基準：Unit 2–6 收斂後共 **175 項測試全數通過（OK）**，且 `data/tasks.json` 全程未受修改。
+預期基準：Unit 2–6 收斂後共 **177 項測試全數通過（OK）**，且 `data/tasks.json` 全程未受修改。
 
 ## 資料儲存
 
