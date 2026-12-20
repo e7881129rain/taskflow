@@ -1,26 +1,20 @@
-# AGENTS.md — TaskFlow 專案架構與協作規範
+# AGENTS.md — TaskFlow 協作規範
 
-本文件為所有 AI 程式設計代理（Cline、Copilot、Codex 等）在 **TaskFlow** 專案中協作時的最高指導原則。
+本檔給所有 AI 程式設計代理（Cline、Copilot、Codex 等）。專案規則的唯一來源是 `CLAUDE.md`，本檔只補充審查標準與角色分工，不重複規則。
 
-## 1. 專案願景與核心領域模型
-TaskFlow 是一個注重資料安全性、操作流暢度與狀態一致性的任務管理系統。
+## 1. 專案
+Python 3 標準庫 CLI，JSON 儲存。結構、規則、CLI 契約、驗證指令見 `CLAUDE.md`。資料欄位與狀態機以 `taskflow/models.py`、`taskflow/service.py` 為準。
 
-### 核心實體結構（參考基準）
-- **User**: `{ id, email, name, role }`
-- **Task**: `{ id, title, description, status, priority, ownerId, assigneeId, dueDate, createdAt, updatedAt }`
-  - 合法狀態流轉：`todo` ↔ `in_progress` ↔ `done`（以及封存 `archived`）。
+## 2. 審查四維標準
+1. 結構與語法：區塊完整、無未定義變數，`py_compile` 通過。
+2. 資料保護與不變量：`id`、`created_at` 唯讀；狀態機不被非法跳轉破壞；測試不得改動 `data/tasks.json`。
+3. 異常與邊界：空字串、超長標題、不存在的 ID、損毀的 JSON 檔；錯誤走 `stderr`，`stdout` 不被污染。
+4. 結束碼與輸出契約：exit 0/1/2 與 `--format json` 輸出符合 README，無 `Traceback`。
 
-## 2. 程式碼審查四維標準（Code Review Checklist）
-所有產出或審查的程式碼，皆須通過以下四個維度的檢驗：
-1. **結構與語法**：確保區塊完整閉合、無截斷函式、無未定義變數，且通過靜態語法檢查。
-2. **資料保護與不變量**：確保權限隔離（防 IDOR）、系統欄位唯讀，且合法狀態機不會被非法跳轉破壞。
-3. **異常與邊界操作**：確保空字串輸入、超長標題、快速連按、中文輸入法組字（IME）與鍵盤快捷鍵不會引發非預期行為。
-4. **數值與非同步狀態**：確保統計數據（如完成率、計數器）不會出現 `NaN` 或負數失控，且非同步狀態更新具備競態保護。
+## 3. 角色分工
+- 主實作代理（如 Cline）：依規格規劃與修改，單一職責、小步迭代。
+- 第二意見審查代理（如 Copilot／Codex）：審查模式下僅輸出問題清單、風險等級（P0/P1/P2）與建議改法；除非使用者明確指示，不直接改寫專案檔案。
 
-## 3. 角色分工與協作禮儀
-- **主實作代理（如 Cline）**：負責依據規格進行規劃與檔案修改，嚴格遵守單一職責與小步迭代。
-- **第二意見審查代理（如 Copilot / Codex）**：在審查模式下**僅輸出問題清單、風險等級（P0/P1/P2）與建議改法**，除非使用者明確指示，否則不直接改寫專案檔案。
-
-## 4. 命名與代碼風格
-- 變數與函式採用 `camelCase`，元件與類別採用 `PascalCase`，常數採用 `UPPER_SNAKE_CASE`。
-- 錯誤訊息需對使用者友善且明確（例如指出「任務標題不可為空」或「無權限修改此任務」），不在前端直接暴露系統堆疊追蹤。
+## 4. 命名與錯誤訊息
+- 函式變數 `snake_case`，類別 `PascalCase`，常數 `UPPER_SNAKE_CASE`。
+- 錯誤訊息對使用者友善且明確，不暴露堆疊追蹤。
