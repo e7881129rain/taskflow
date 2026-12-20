@@ -12,3 +12,5 @@ data/*.tmp
 .vscode/
 .idea/
 .DS_Store
+# TaskFlow lock file
+data/*.lock
