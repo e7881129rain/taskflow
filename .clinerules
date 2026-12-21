@@ -1,13 +1,6 @@
 # TaskFlow 專案開發規範 (.clinerules)
 
-規則的唯一來源是 `CLAUDE.md`，以下僅列 Cline 必守重點；兩者衝突時以 `CLAUDE.md` 為準。
+必守規則同文收錄於 `AGENTS.md`（Cline 會讀取），來源為 `CLAUDE.md`；衝突時以 `CLAUDE.md` 為準。本檔不重複規則，避免分叉。
 
-## 1. 核心工作流 (Plan → Verify → Act)
-- 修改任何現有檔案或新增超過 2 個檔案前，必須先在 Plan 模式列出：預計修改的檔案路徑、核心邏輯變更點、驗收測試方式，等我明確確認後才進入實作。
-- 最小化變更：只做當前任務，禁止順便重構無關程式碼。
-- 完成後必須執行並貼出實際輸出：`python3 -m py_compile taskflow/*.py tests/*.py`、`python3 -m unittest discover -s tests -v`、`git diff --check`；未執行不得宣告完成。
-
-## 2. 安全與不變量
-- 不得修改或提交 `data/tasks.json`；不得修改 `models.py`、`service.py`、`repository.py`、`exceptions.py`，除非我明確要求。
-- `id`、`created_at` 建立後唯讀，更新時必須過濾。
-- 刪檔、`git push`、建 tag、改 CI 設定、執行外部腳本前，必須先請求我核准。
+## Cline 專屬
+- 修改前先在 Plan 模式列出：檔案路徑、變更點、驗收方式；等我確認後才切到 Act 模式。
